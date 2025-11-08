@@ -1,0 +1,188 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User management for authentication
+model User {
+  id            Int      @id @default(autoincrement())
+  email         String   @unique
+  name          String?
+  role          UserRole @default(BUSINESS_OWNER)
+  avatarUrl     String?
+  phone         String?
+  password      String?  // Add password field for authentication
+  emailVerified Boolean  @default(false)
+  emailVerificationToken String?
+  emailVerifiedAt DateTime?
+  active        Boolean  @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  businesses    Business[]
+  accounts      Account[]
+}
+
+// OAuth provider accounts (NextAuth.js)
+model Account {
+  id                Int  @id @default(autoincrement())
+  userId            Int
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @map("refresh_token")
+  access_token      String? @map("access_token")
+  expires_at        Int? @map("expires_at")
+  token_type        String? @map("token_type")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+// Business profiles and configurations
+model Business {
+  id              Int      @id @default(autoincrement())
+  name            String
+  businessType    BusinessType @default(RESTAURANT)
+  timezone        String
+  contactEmail    String
+  contactPhone    String?
+  description     String?
+  address         String?
+  website         String?
+
+  // Flexible configurations using JSON
+  settingsCapacityJson     Json?
+  settingsHoursJson       Json?
+  settingsRemindersJson   Json?
+  settingsBookingJson     Json?
+  settingsUiJson         Json?
+
+  // Relations
+  ownerId        Int
+  owner          User @relation(fields: [ownerId], references: [id])
+  bookings       Booking[]
+
+  @@index([businessType])
+  @@index([timezone])
+  @@index([businessType, timezone]) // Composite index for performance
+  @@index([ownerId]) // For owner lookups
+}
+
+// Universal booking data for all business types
+model Booking {
+  id             Int           @id @default(autoincrement())
+  businessId     Int
+  startTime      DateTime      @map("start_time")
+  endTime        DateTime      @map("end_time")
+  peopleCount    Int           @map("people_count")
+  customerName   String        @map("customer_name")
+  customerEmail   String        @map("customer_email")
+  customerPhone   String?       @map("customer_phone")
+
+  // Business-specific data stored as JSON
+  clientDataJson Json?          @map("client_data_json")
+
+  // Status and workflow
+  status         BookingStatus @default(PENDING)
+  reminderSent   Boolean       @default(false) @map("reminder_sent")
+  notes          String?
+
+  // Timestamps
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  cancelledAt    DateTime?     @map("cancelled_at")
+  completedAt    DateTime?     @map("completed_at")
+
+  // Relations
+  business      Business @relation(fields: [businessId], references: [id])
+  emailLogs     EmailLog[]
+
+  // Performance indexes for PostgreSQL
+  @@index([businessId, startTime]) // For availability checks
+  @@index([status, startTime])     // For status-based queries
+  @@index([customerEmail])          // For customer lookups
+  @@index([businessId, customerEmail]) // For business customer queries
+}
+
+// Email tracking for reliable notifications
+model EmailLog {
+  id             Int           @id @default(autoincrement())
+  bookingId      Int           @map("booking_id")
+  emailType      EmailType     @map("email_type")
+  recipientEmail String        @map("recipient_email")
+  recipientName  String?       @map("recipient_name")
+  subject        String
+  bodyHtml       String        @map("body_html")
+  bodyText       String?       @map("body_text")
+
+  // Delivery tracking
+  status         EmailStatus   @default(PENDING) @map("status")
+  attemptCount   Int          @default(0) @map("attempt_count")
+  providerMessageId String?     @map("provider_message_id")
+  providerResponse Json?         @map("provider_response")
+
+  // Timestamps
+  createdAt      DateTime      @default(now()) @map("created_at")
+  lastAttemptAt DateTime?     @map("last_attempt_at")
+  sentAt         DateTime?     @map("sent_at")
+  failedAt       DateTime?     @map("failed_at")
+
+  // Relations
+  booking        Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  // Performance indexes for email operations
+  @@index([bookingId]) // For booking email lookups
+  @@index([status, createdAt]) // For status-based email queries
+}
+
+// Enums for type safety
+enum BusinessType {
+  RESTAURANT
+  VEHICLE_RENTAL
+  BOAT_RENTAL
+  MEETING
+}
+
+enum UserRole {
+  BUSINESS_OWNER
+  ADMIN
+  SUPPORT
+  CUSTOMER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum EmailType {
+  BOOKING_CONFIRMATION
+  OWNER_NOTIFICATION
+  REMINDER_CLIENT
+  CANCELLATION_CLIENT
+  CANCELLATION_OWNER
+  CONFIRMATION_CLIENT
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+  FAILED_PERMANENT
+}

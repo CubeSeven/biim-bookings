@@ -1,0 +1,183 @@
+import * as Sentry from '@sentry/nextjs'
+
+// Initialize Sentry for error tracking
+export function initializeMonitoring() {
+  if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
+    Sentry.init({
+      dsn: process.env.SENTRY_DSN,
+      environment: process.env.NODE_ENV,
+      tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
+      beforeSend(event) {
+        // Filter out sensitive information
+        if (event.exception) {
+          const exception = event.exception.values?.[0]
+          if (exception?.stacktrace?.frames) {
+            event.exception.values[0].stacktrace.frames = exception.stacktrace.frames.map(frame => ({
+              ...frame,
+              vars: undefined, // Remove local variables
+            }))
+          }
+        }
+
+        // Filter out known non-critical errors
+        const ignoredErrors = [
+          'Network request failed',
+          'Request aborted',
+          'ResizeObserver loop limit exceeded',
+        ]
+
+        const errorMessage = event.exception?.values?.[0]?.value || event.message
+        if (ignoredErrors.some(ignored => errorMessage?.includes(ignored))) {
+          return null
+        }
+
+        return event
+      },
+    })
+  }
+}
+
+// Custom error monitoring
+export class ErrorMonitor {
+  static captureException(error: Error, context?: Record<string, any>) {
+    if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
+      Sentry.captureException(error, {
+        contexts: { custom: context },
+        tags: {
+          component: context?.component || 'unknown',
+        },
+      })
+    } else {
+      console.error('Error captured:', error, context)
+    }
+  }
+
+  static captureMessage(message: string, level: Sentry.SeverityLevel = 'info', context?: Record<string, any>) {
+    if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
+      Sentry.captureMessage(message, level, {
+        contexts: { custom: context },
+        tags: {
+          component: context?.component || 'unknown',
+        },
+      })
+    } else {
+      console.log(`Message captured [${level}]:`, message, context)
+    }
+  }
+
+  static setUser(user: { id: string; email: string; name?: string }) {
+    if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
+      Sentry.setUser(user)
+    }
+  }
+
+  static clearUser() {
+    if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
+      Sentry.setUser(null)
+    }
+  }
+
+  static addBreadcrumb(breadcrumb: Sentry.Breadcrumb) {
+    if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
+      Sentry.addBreadcrumb(breadcrumb)
+    }
+  }
+}
+
+// Performance monitoring
+export class PerformanceMonitor {
+  static startTransaction(name: string): Sentry.Transaction | undefined {
+    if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
+      return Sentry.startTransaction({
+        name,
+        op: 'navigation',
+      })
+    }
+    return undefined
+  }
+
+  static setTransactionData(transaction: Sentry.Transaction, data: Record<string, any>) {
+    if (transaction && process.env.NODE_ENV === 'production') {
+      transaction.setData(data)
+    }
+  }
+
+  static finishTransaction(transaction: Sentry.Transaction | undefined, status: Sentry.SpanStatus = 'ok') {
+    if (transaction && process.env.NODE_ENV === 'production') {
+      transaction.setStatus(status)
+      transaction.finish()
+    }
+  }
+}
+
+// Health check monitoring
+export class HealthMonitor {
+  private static checks: Map<string, () => Promise<boolean>> = new Map()
+
+  static registerCheck(name: string, check: () => Promise<boolean>) {
+    this.checks.set(name, check)
+  }
+
+  static async runHealthChecks(): Promise<{
+    status: 'healthy' | 'degraded' | 'unhealthy'
+    checks: Record<string, boolean>
+    timestamp: string
+  }> {
+    const results: Record<string, boolean> = {}
+    let healthyCount = 0
+    const totalChecks = this.checks.size
+
+    for (const [name, check] of this.checks.entries()) {
+      try {
+        results[name] = await check()
+        if (results[name]) healthyCount++
+      } catch (error) {
+        results[name] = false
+        ErrorMonitor.captureException(error as Error, { component: 'HealthMonitor', check: name })
+      }
+    }
+
+    let status: 'healthy' | 'degraded' | 'unhealthy' = 'healthy'
+    if (healthyCount === 0) {
+      status = 'unhealthy'
+    } else if (healthyCount < totalChecks) {
+      status = 'degraded'
+    }
+
+    return {
+      status,
+      checks: results,
+      timestamp: new Date().toISOString(),
+    }
+  }
+}
+
+// Database health check
+export const databaseHealthCheck = async (): Promise<boolean> => {
+  try {
+    const { prisma } = await import('./db')
+    await prisma.$queryRaw`SELECT 1`
+    return true
+  } catch (error) {
+    ErrorMonitor.captureException(error as Error, { component: 'DatabaseHealthCheck' })
+    return false
+  }
+}
+
+// Email service health check
+export const emailHealthCheck = async (): Promise<boolean> => {
+  try {
+    const { EmailSender } = await import('./email-sender')
+    // Try to send a test email to a disposable service
+    await EmailSender.sendEmail('TEST', 'healthcheck@logger.com', 'Health Check', {})
+    return true
+  } catch (error) {
+    // Don't send test email errors to Sentry (they might be due to email service issues)
+    console.warn('Email health check failed:', error)
+    return false
+  }
+}
+
+// Initialize health checks
+HealthMonitor.registerCheck('database', databaseHealthCheck)
+HealthMonitor.registerCheck('email', emailHealthCheck)

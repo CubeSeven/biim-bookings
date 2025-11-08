@@ -1,0 +1,219 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 240 10% 3.9%;
+    --card: 240 10% 9%;
+    --card-foreground: 240 10% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+    --primary: 142.1 76.2% 36.3%;
+    --primary-foreground: 355.7 100% 97.3%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    --ring: 142.1 76.2% 36.3%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 240 10% 9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 10% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 142.1 70.6% 45.3%;
+    --primary-foreground: 144.9 80.4% 10%;
+    --secondary: 240 3.7% 15.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 3.7% 15.9%;
+    --muted-foreground: 240 5% 64.9%;
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --ring: 142.4 71.8% 29.2%;
+  }
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+}
+
+/* Custom scrollbar styles */
+.no-scrollbar {
+  -ms-overflow-style: none;  /* Internet Explorer 10+ */
+  scrollbar-width: none;  /* Firefox */
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;  /* Safari and Chrome */
+}
+
+/* Custom scrollbar for time slots section */
+.time-slots-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.time-slots-scrollbar::-webkit-scrollbar-track {
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 3px;
+}
+
+.time-slots-scrollbar::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 3px;
+}
+
+.time-slots-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Calendar theming fixes */
+.rdp-today:not(.rdp-selected) {
+  background-color: hsl(var(--accent) / 0.5);
+  color: hsl(var(--accent-foreground));
+}
+
+
+.rdp-day_button:hover:not(.rdp-selected):not(.rdp-disabled) {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+/* Available date modifier styling */
+.rdp-day[data-available="true"] button {
+  background-color: hsl(var(--primary) / 0.1);
+  color: hsl(var(--primary));
+  font-weight: 500;
+}
+
+.rdp-day[data-available="true"] button:hover {
+  background-color: hsl(var(--primary) / 0.2);
+}
+
+/* Responsive layout fixes for time slots panel */
+@media (max-width: 767px) {
+  .time-slots-panel {
+    position: relative !important;
+    width: 100% !important;
+    max-height: 240px !important;
+    border-top: 1px solid hsl(var(--border)) !important;
+    border-left: none !important;
+  }
+}
+
+/* Enhanced mobile responsiveness */
+@media (max-width: 640px) {
+  .time-slots-panel {
+    max-height: 200px !important;
+  }
+}
+
+/* Touch-friendly button sizes */
+@media (max-width: 768px) {
+  .time-slots-panel button {
+    min-height: 44px !important;
+    padding: 12px 16px !important;
+    font-size: 16px !important;
+  }
+}
+
+/* Calendar responsiveness improvements */
+@media (max-width: 640px) {
+  .rdp-table {
+    font-size: 0.875rem;
+  }
+  
+  .rdp-head_cell {
+    padding: 0.25rem;
+    font-size: 0.75rem;
+  }
+  
+  .rdp-cell {
+    padding: 0.125rem;
+  }
+  
+  .rdp-day_button {
+    font-size: 0.875rem;
+  }
+}
+
+/* Improved touch interactions */
+@media (hover: none) and (pointer: coarse) {
+  .rdp-day_button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  .time-slots-panel button {
+    transition: background-color 0.1s ease;
+  }
+  
+  .time-slots-panel button:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Better mobile layout for booking steps */
+@media (max-width: 640px) {
+  .container {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  
+  .card {
+    border-radius: 0.5rem;
+  }
+  
+  .card-content {
+    padding: 1rem;
+  }
+  
+  .card-header {
+    padding: 1rem 1rem 0.5rem;
+  }
+  
+  .card-footer {
+    padding: 0.75rem 1rem 1rem;
+  }
+}
+
+/* Progress indicator mobile adjustments */
+@media (max-width: 640px) {
+  .flex.items-center.space-x-4 {
+    gap: 0.5rem;
+  }
+  
+  .w-8.h-8 {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.75rem;
+  }
+  
+  .ml-2 {
+    margin-left: 0.5rem;
+  }
+  
+  .w-8.h-0\.5 {
+    width: 1rem;
+  }
+}
