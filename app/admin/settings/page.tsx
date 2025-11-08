@@ -185,24 +185,24 @@ export default function SettingsPage() {
     }
   }
 
-  const handleInputChange = useCallback((field: string, value: any) => {
+  const handleInputChange = useCallback((field: string, value: string | number | boolean) => {
     setFormData(prev => ({
       ...prev,
       [field]: value,
     }))
   }, [])
 
-  const handleNestedChange = useCallback((parent: string, field: string, value: any) => {
+  const handleNestedChange = useCallback((parent: string, field: string, value: string | number | boolean) => {
     setFormData(prev => ({
       ...prev,
       [parent]: {
-        ...(prev[parent as keyof typeof prev] as Record<string, any>),
+        ...(prev[parent as keyof typeof prev] as Record<string, string | number | boolean>),
         [field]: value,
       },
     }))
   }, [])
 
-  const handleHoursChange = useCallback((day: string, field: string, value: any) => {
+  const handleHoursChange = useCallback((day: string, field: string, value: string | boolean) => {
     setFormData(prev => ({
       ...prev,
       settingsHoursJson: {

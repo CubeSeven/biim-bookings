@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { format } from 'date-fns'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,9 +20,7 @@ import {
   Clock,
   AlertCircle,
   Settings,
-  Trash2,
   Search,
-  Filter,
 } from 'lucide-react'
 
 interface EmailLog {
@@ -38,7 +36,7 @@ interface EmailLog {
   retryCount: number
   errorMessage?: string
   createdAt: string
-  metadata?: any
+  metadata?: Record<string, unknown>
 }
 
 interface EmailSettings {
@@ -72,26 +70,7 @@ export default function EmailsPage() {
     fromName: 'Biim Bookings',
   })
 
-  useEffect(() => {
-    fetchEmails()
-    fetchSettings()
-  }, [])
-
-  const fetchEmails = async () => {
-    try {
-      const response = await fetch('/api/emails/logs')
-      if (response.ok) {
-        const data = await response.json()
-        setEmails(data.data || [])
-      }
-    } catch (err) {
-      setError('Failed to fetch email logs')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     try {
       const response = await fetch('/api/emails/settings')
       if (response.ok) {
@@ -101,7 +80,27 @@ export default function EmailsPage() {
     } catch (err) {
       console.error('Failed to fetch email settings:', err)
     }
+  }, [settings])
+
+  useEffect(() => {
+    fetchEmails()
+    fetchSettings()
+  }, [fetchSettings])
+
+  const fetchEmails = async () => {
+    try {
+      const response = await fetch('/api/emails/logs')
+      if (response.ok) {
+        const data = await response.json()
+        setEmails(data.data || [])
+      }
+    } catch {
+      setError('Failed to fetch email logs')
+    } finally {
+      setLoading(false)
+    }
   }
+
 
   const testEmailConnection = async () => {
     setTesting(true)
@@ -119,7 +118,7 @@ export default function EmailsPage() {
       } else {
         setError(`Connection test failed: ${data.error}`)
       }
-    } catch (err) {
+    } catch {
       setError('Failed to test email connection')
     } finally {
       setTesting(false)

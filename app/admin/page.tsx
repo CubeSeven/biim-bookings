@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -61,7 +60,7 @@ interface Booking {
   cancelledAt?: string
   completedAt?: string
   reminderSent: boolean
-  clientDataJson?: any
+  clientDataJson?: Record<string, unknown>
   business?: {
     id: number
     name: string

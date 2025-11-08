@@ -136,8 +136,7 @@ export function useRealtimeBookingsV3(onBookingUpdate?: (update: BookingUpdate) 
           }, delay)
         }
       }
-    }
-  }, [user, connectionStatus.retryCount])
+    }, 10000) // 10 second timeout
     
     eventSource.onopen = () => {
       clearTimeout(connectionTimeout)
@@ -165,13 +164,13 @@ export function useRealtimeBookingsV3(onBookingUpdate?: (update: BookingUpdate) 
           onBookingUpdateRef.current(data)
           
           // Update local bookings state
-          if (data.data?.action === 'created') {
+          if (data.data?.action === 'created' && data.data.booking) {
             setBookings(prev => [data.data.booking, ...prev])
-          } else if (data.data?.action === 'updated') {
-            setBookings(prev => prev.map(b => 
+          } else if (data.data?.action === 'updated' && data.data.booking) {
+            setBookings(prev => prev.map(b =>
               b.id === data.data.booking.id ? { ...b, ...data.data.booking } : b
             ))
-          } else if (data.data?.action === 'deleted') {
+          } else if (data.data?.action === 'deleted' && data.data.booking) {
             setBookings(prev => prev.filter(b => b.id !== data.data.booking.id))
           }
         } else if (data.type === 'connected') {
@@ -211,7 +210,7 @@ export function useRealtimeBookingsV3(onBookingUpdate?: (update: BookingUpdate) 
     }
     
     // Handle connection close
-    eventSource.onclose = () => {
+    eventSource.addEventListener('close', () => {
       console.log(`[RealtimeV3] ${connectionId} - Connection closed`)
       
       if (!isManualCloseRef.current) {
@@ -229,10 +228,10 @@ export function useRealtimeBookingsV3(onBookingUpdate?: (update: BookingUpdate) 
           }, delay)
         }
       }
-    }
+    })
     
     return eventSource
-  }, [user, fetchBookings, connectionStatus])
+  }, [user, fetchBookings, connectionStatus.retryCount])
   
   // Handle visibility changes
   useEffect(() => {
@@ -287,7 +286,7 @@ export function useRealtimeBookingsV3(onBookingUpdate?: (update: BookingUpdate) 
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
-  }, [user])
+  }, [user, connect])
   
   // Manual reconnect function
   const manualReconnect = useCallback(() => {

@@ -121,8 +121,8 @@ export class DatabaseService {
     })
 
     // Calculate current usage
-    let reservationCount = existingBookings.length
-    let peopleCountUsed = existingBookings.reduce((sum, booking) => sum + booking.peopleCount, 0)
+    const reservationCount = existingBookings.length
+    const peopleCountUsed = existingBookings.reduce((sum, booking) => sum + booking.peopleCount, 0)
 
     // Check against limits
     const availableReservations = maxReservations - reservationCount

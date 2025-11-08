@@ -177,7 +177,7 @@ export function generateTimeSlots(
     const remainingPeople = maxPeople - currentPeople
 
     let status: TimeSlot['status'] = 'available'
-    let available = remainingReservations > 0 && remainingPeople > 0
+    const available = remainingReservations > 0 && remainingPeople > 0
 
     if (!available) {
       status = 'full'

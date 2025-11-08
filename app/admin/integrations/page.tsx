@@ -1,9 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,23 +17,21 @@ import {
   CheckCircle,
   Download,
   ExternalLink,
-  Settings,
 } from 'lucide-react'
 
 import { useBusinessSettings } from '@/lib/use-business-settings'
 
 export default function IntegrationsPage() {
   const { business, loading } = useBusinessSettings()
-  const [qrData, setQrData] = useState<any>(null)
+  const [qrData, setQrData] = useState<{
+    qrCodeUrl: string
+    bookingUrl: string
+    embedUrl: string
+    businessName: string
+  } | null>(null)
   const [copied, setCopied] = useState<string>('')
 
-  useEffect(() => {
-    if (business) {
-      fetchQrCode()
-    }
-  }, [business])
-
-  const fetchQrCode = async () => {
+  const fetchQrCode = useCallback(async () => {
     try {
       const response = await fetch(`/api/public/qr/${business?.id}`)
       if (response.ok) {
@@ -44,7 +41,13 @@ export default function IntegrationsPage() {
     } catch (error) {
       console.error('Failed to fetch QR code:', error)
     }
-  }
+  }, [business?.id])
+
+  useEffect(() => {
+    if (business) {
+      fetchQrCode()
+    }
+  }, [business, fetchQrCode])
 
   const copyToClipboard = async (text: string, type: string) => {
     try {
@@ -56,7 +59,14 @@ export default function IntegrationsPage() {
     }
   }
 
-  const getEmbedCode = (options: any = {}) => {
+  const getEmbedCode = (options: {
+    theme?: string
+    color?: string
+    compact?: boolean
+    showInfo?: boolean
+    width?: string
+    height?: string
+  } = {}) => {
     const baseUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/embed/${business?.id}`
     const params = new URLSearchParams()
 
@@ -185,7 +195,7 @@ export default function IntegrationsPage() {
                     <Label>Primary Color</Label>
                     <Input
                       type="color"
-                      defaultValue={(business.settingsUiJson as any)?.primaryColor || '#000000'}
+                      defaultValue={(business.settingsUiJson as { primaryColor?: string })?.primaryColor || '#000000'}
                       className="mt-1 h-10"
                     />
                   </div>
@@ -211,7 +221,7 @@ export default function IntegrationsPage() {
                   <Textarea
                     value={getEmbedCode({
                       theme: 'light',
-                      color: (business.settingsUiJson as any)?.primaryColor,
+                      color: (business.settingsUiJson as { primaryColor?: string })?.primaryColor,
                       width: '400',
                       height: '600',
                     })}
@@ -241,6 +251,7 @@ export default function IntegrationsPage() {
                   <div className="text-center">
                     <Label>Booking QR Code</Label>
                     <div className="mt-4">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={qrData.qrCodeUrl}
                         alt="Booking QR Code"
