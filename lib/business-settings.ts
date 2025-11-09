@@ -38,23 +38,23 @@ export function mergeWithDefaults(business: Partial<Business>) {
     ...business,
     settingsCapacityJson: {
       ...defaultBusinessSettings.settingsCapacityJson,
-      ...business.settingsCapacityJson,
+      ...(business.settingsCapacityJson as any),
     },
     settingsHoursJson: {
       ...defaultBusinessSettings.settingsHoursJson,
-      ...business.settingsHoursJson,
+      ...(business.settingsHoursJson as any),
     },
     settingsRemindersJson: {
       ...defaultBusinessSettings.settingsRemindersJson,
-      ...business.settingsRemindersJson,
+      ...(business.settingsRemindersJson as any),
     },
     settingsBookingJson: {
       ...defaultBusinessSettings.settingsBookingJson,
-      ...business.settingsBookingJson,
+      ...(business.settingsBookingJson as any),
     },
     settingsUiJson: {
       ...defaultBusinessSettings.settingsUiJson,
-      ...business.settingsUiJson,
+      ...(business.settingsUiJson as any),
     },
   }
 }

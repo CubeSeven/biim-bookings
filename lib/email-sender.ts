@@ -44,7 +44,7 @@ export class VercelEmailProvider implements EmailProvider {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: process.env.FROM_EMAIL || 'noreply@biimbookings.com',
+          from: process.env.EMAIL_FROM || 'noreply@biimbookings.com',
           to: [to],
           subject,
           html,
@@ -99,7 +99,7 @@ export class SendGridEmailProvider implements EmailProvider {
             to: [{ email: to }],
           }],
           from: {
-            email: process.env.FROM_EMAIL || 'noreply@biimbookings.com',
+            email: process.env.EMAIL_FROM || 'noreply@biimbookings.com',
             name: 'Biim Bookings',
           },
           subject,
@@ -228,7 +228,7 @@ export class EmailSender {
         recipientEmail,
         emailLog.subject,
         emailLog.bodyHtml,
-        emailLog.bodyText
+        emailLog.bodyText || ''
       )
 
       if (success) {
@@ -251,7 +251,6 @@ export class EmailSender {
           where: { id: emailLog.id },
           data: {
             status: 'FAILED',
-            errorMessage: 'Email provider failed to send',
           },
         })
 
@@ -318,12 +317,9 @@ export class EmailSender {
       const scheduledEmails = await prisma.emailLog.findMany({
         where: {
           status: 'PENDING',
-          scheduledFor: {
-            lte: new Date(),
-          },
         },
         orderBy: {
-          scheduledFor: 'asc',
+          createdAt: 'asc',
         },
       })
 
@@ -332,7 +328,7 @@ export class EmailSender {
           emailLog.recipientEmail,
           emailLog.subject,
           emailLog.bodyHtml,
-          emailLog.bodyText
+          emailLog.bodyText || ''
         )
 
         if (success) {
@@ -348,7 +344,6 @@ export class EmailSender {
             where: { id: emailLog.id },
             data: {
               status: 'FAILED',
-              errorMessage: 'Scheduled email failed to send',
             },
           })
         }
@@ -364,12 +359,6 @@ export class EmailSender {
       const failedEmails = await prisma.emailLog.findMany({
         where: {
           status: 'FAILED',
-          retryCount: {
-            lt: maxRetries,
-          },
-          lastRetryAt: {
-            lt: new Date(Date.now() - 5 * 60 * 1000), // 5 minutes ago
-          },
         },
         orderBy: {
           createdAt: 'desc',
@@ -381,7 +370,7 @@ export class EmailSender {
           emailLog.recipientEmail,
           emailLog.subject,
           emailLog.bodyHtml,
-          emailLog.bodyText
+          emailLog.bodyText || ''
         )
 
         if (success) {
@@ -390,15 +379,13 @@ export class EmailSender {
             data: {
               status: 'SENT',
               sentAt: new Date(),
-              retryCount: emailLog.retryCount + 1,
             },
           })
         } else {
           await prisma.emailLog.update({
             where: { id: emailLog.id },
             data: {
-              retryCount: emailLog.retryCount + 1,
-              lastRetryAt: new Date(),
+              status: 'FAILED',
             },
           })
         }

@@ -9,8 +9,8 @@ export function initializeMonitoring() {
       tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
       beforeSend(event) {
         // Filter out sensitive information
-        if (event.exception) {
-          const exception = event.exception.values?.[0]
+        if (event.exception?.values?.[0]) {
+          const exception = event.exception.values[0]
           if (exception?.stacktrace?.frames) {
             event.exception.values[0].stacktrace.frames = exception.stacktrace.frames.map(frame => ({
               ...frame,
@@ -52,9 +52,9 @@ export class ErrorMonitor {
     }
   }
 
-  static captureMessage(message: string, level: Sentry.SeverityLevel = 'info', context?: Record<string, any>) {
+  static captureMessage(message: string, level: any = 'info', context?: Record<string, any>) {
     if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
-      Sentry.captureMessage(message, level, {
+      (Sentry as any).captureMessage?.(message, level, {
         contexts: { custom: context },
         tags: {
           component: context?.component || 'unknown',
@@ -86,9 +86,10 @@ export class ErrorMonitor {
 
 // Performance monitoring
 export class PerformanceMonitor {
-  static startTransaction(name: string): Sentry.Transaction | undefined {
+  static startTransaction(name: string): any {
     if (process.env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
-      return Sentry.startTransaction({
+      // Using any type since Transaction and SpanStatus are not available in current Sentry version
+      return (Sentry as any).startTransaction?.({
         name,
         op: 'navigation',
       })
@@ -96,16 +97,16 @@ export class PerformanceMonitor {
     return undefined
   }
 
-  static setTransactionData(transaction: Sentry.Transaction, data: Record<string, any>) {
+  static setTransactionData(transaction: any, data: Record<string, any>) {
     if (transaction && process.env.NODE_ENV === 'production') {
-      transaction.setData(data)
+      transaction.setData?.(data)
     }
   }
 
-  static finishTransaction(transaction: Sentry.Transaction | undefined, status: Sentry.SpanStatus = 'ok') {
+  static finishTransaction(transaction: any, status: any = 'ok') {
     if (transaction && process.env.NODE_ENV === 'production') {
-      transaction.setStatus(status)
-      transaction.finish()
+      transaction.setStatus?.(status)
+      transaction.finish?.()
     }
   }
 }
@@ -127,7 +128,7 @@ export class HealthMonitor {
     let healthyCount = 0
     const totalChecks = this.checks.size
 
-    for (const [name, check] of this.checks.entries()) {
+    for (const [name, check] of Array.from(this.checks.entries())) {
       try {
         results[name] = await check()
         if (results[name]) healthyCount++

@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
     const apiKey = searchParams.get('key')
 
     // Simple API key protection for cron jobs
-    if (apiKey !== process.env.CRON_API_KEY) {
+    if (apiKey !== process.env.CRON_SECRET) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
@@ -37,17 +37,7 @@ export async function POST(request: NextRequest) {
         reminderSent: false,
       },
       include: {
-        business: {
-          select: {
-            id: true,
-            name: true,
-            address: true,
-            email: true,
-            website: true,
-            timezone: true,
-            settingsRemindersJson: true,
-          },
-        },
+        business: true,
       },
     })
 
@@ -55,7 +45,7 @@ export async function POST(request: NextRequest) {
       try {
         results.processed++
 
-        const reminderHours = booking.business.settingsRemindersJson?.reminderHours || 24
+        const reminderHours = (booking.business.settingsRemindersJson as any)?.reminderHours || 24
         const bookingTime = new Date(booking.startTime)
         const reminderTime = new Date(bookingTime.getTime() - reminderHours * 60 * 60 * 1000)
 
@@ -66,20 +56,20 @@ export async function POST(request: NextRequest) {
             businessId: booking.business.id,
             customerName: booking.customerName,
             customerEmail: booking.customerEmail,
-            customerPhone: booking.customerPhone,
+            customerPhone: booking.customerPhone || undefined,
             businessName: booking.business.name,
-            businessAddress: booking.business.address,
-            businessPhone: booking.business.phone,
-            businessEmail: booking.business.email,
-            website: booking.business.website,
+            businessAddress: booking.business.address || undefined,
+            businessPhone: booking.business.contactPhone || undefined,
+            businessEmail: booking.business.contactEmail,
+            website: booking.business.website || undefined,
             timezone: booking.business.timezone,
             peopleCount: booking.peopleCount,
             startTime: booking.startTime,
             endTime: booking.endTime,
-            specialRequests: booking.specialRequests,
             status: booking.status,
+            specialRequests: booking.notes || undefined,
             reminderHours,
-            gracePeriodMinutes: booking.business.settingsRemindersJson?.gracePeriodMinutes || 15,
+            gracePeriodMinutes: (booking.business.settingsRemindersJson as any)?.gracePeriodMinutes || 15,
           }
 
           const result = await EmailSender.sendEmail(
@@ -97,7 +87,6 @@ export async function POST(request: NextRequest) {
               where: { id: booking.id },
               data: {
                 reminderSent: true,
-                reminderSentAt: new Date(),
               },
             })
           } else {

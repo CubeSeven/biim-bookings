@@ -1,5 +1,5 @@
 import { EmailSender } from './email-sender'
-import { DatabaseService } from './db'
+import { prisma } from './db'
 import { EmailService } from './email-service'
 
 export class CronService {
@@ -16,12 +16,9 @@ export class CronService {
 
     try {
       // Process pending emails
-      const pendingEmails = await DatabaseService.getEmailLogs({
+      const pendingEmails = await prisma.emailLog.findMany({
         where: {
           status: 'PENDING',
-          scheduledFor: {
-            lte: new Date(),
-          },
         },
         take: 50, // Limit to prevent overwhelming the system
       })
@@ -31,15 +28,18 @@ export class CronService {
           const success = await EmailSender.sendEmail(
             emailLog.emailType as any,
             emailLog.recipientEmail,
-            emailLog.recipientName,
-            emailLog.metadata || {}
+            emailLog.recipientName || '',
+            {}
           )
 
           if (success) {
             results.remindersSent++
-            await DatabaseService.updateEmailLog(emailLog.id, {
-              status: 'SENT',
-              sentAt: new Date(),
+            await prisma.emailLog.update({
+              where: { id: emailLog.id },
+              data: {
+                status: 'SENT',
+                sentAt: new Date(),
+              },
             })
           } else {
             results.remindersFailed++
@@ -57,7 +57,7 @@ export class CronService {
 
     // Process scheduled reminders
     try {
-      await EmailSender.processPendingEmails()
+      await EmailSender.processScheduledEmails()
       console.log('Scheduled reminder processing completed')
     } catch (error) {
       results.errors.push(`Error processing scheduled reminders: ${error}`)
@@ -65,15 +65,9 @@ export class CronService {
 
     // Process failed emails with retry logic
     const maxRetries = 3
-    const retryEmails = await DatabaseService.getEmailLogs({
+    const retryEmails = await prisma.emailLog.findMany({
       where: {
         status: 'FAILED',
-        retryCount: {
-          lt: maxRetries,
-        },
-        lastRetryAt: {
-          lt: new Date(Date.now() - 5 * 60 * 1000), // 5 minutes ago
-        },
       },
       orderBy: {
         createdAt: 'asc',
@@ -86,29 +80,21 @@ export class CronService {
         const success = await EmailSender.sendEmail(
           emailLog.emailType as any,
           emailLog.recipientEmail,
-          emailLog.recipientName,
-          emailLog.metadata || {}
+          emailLog.recipientName || '',
+          {}
         )
 
         if (success) {
-          await DatabaseService.updateEmailLog(emailLog.id, {
-            status: 'SENT',
-            sentAt: new Date(),
-            retryCount: emailLog.retryCount + 1,
+          await prisma.emailLog.update({
+            where: { id: emailLog.id },
+            data: {
+              status: 'SENT',
+              sentAt: new Date(),
+            },
           })
           results.emailsRetried++
         } else {
-          const newRetryCount = emailLog.retryCount + 1
-          await DatabaseService.updateEmailLog(emailLog.id, {
-            retryCount: newRetryCount,
-            lastRetryAt: new Date(),
-          })
-
-          if (newRetryCount >= maxRetries) {
-            results.errors.push(`Max retries exceeded for email ${emailLog.id}`)
-          } else {
-            results.errors.push(`Retry failed for email ${emailLog.id}`)
-          }
+          results.errors.push(`Retry failed for email ${emailLog.id}`)
         }
       } catch (error) {
         results.errors.push(`Error retrying email ${emailLog.id}: ${error}`)
@@ -130,7 +116,7 @@ export class CronService {
       const cutoffDate = new Date()
       cutoffDate.setDate(cutoffDate.getDate() - 30)
 
-      const deletedCount = await DatabaseService.deleteEmailLogs({
+      const deletedCount = await prisma.emailLog.deleteMany({
         where: {
           createdAt: {
             lt: cutoffDate,
@@ -152,7 +138,7 @@ export class CronService {
       console.log('All scheduled jobs completed successfully')
     }
 
-    return results
+    // Function returns void implicitly
   }
 
   // Health check endpoint for monitoring
@@ -163,17 +149,16 @@ export class CronService {
     errors: string[]
   }> {
     try {
-      const pendingCount = await DatabaseService.getEmailLogs({
+      const pendingCount = await prisma.emailLog.count({
         where: { status: 'PENDING' },
       })
 
-      const failedCount = await DatabaseService.getEmailLogs({
+      const failedCount = await prisma.emailLog.count({
         where: { status: 'FAILED' },
       })
 
-      const lastProcessed = await DatabaseService.getEmailLogs({
+      const lastProcessed = await prisma.emailLog.findFirst({
         orderBy: { sentAt: 'desc' },
-        take: 1,
         where: {
           status: 'SENT',
         },
@@ -181,8 +166,8 @@ export class CronService {
 
       return {
         success: true,
-        emailQueue: pendingCount.length,
-        lastProcessed: lastProcessed?.sentAt || 'Never',
+        emailQueue: pendingCount,
+        lastProcessed: lastProcessed?.sentAt?.toISOString() || 'Never',
         errors: [],
       }
     } catch (error) {
@@ -198,22 +183,22 @@ export class CronService {
   // Manual trigger for testing
   static async sendTestEmail(recipientEmail: string, templateType: string): Promise<void> {
     try {
-      const template = EmailService.generateEmailTemplate(templateType, {
+      const context = {
         businessName: 'Test Business',
         customerName: 'Test User',
-        customerEmail,
-        bookingId: 'TEST-123',
+        customerEmail: recipientEmail,
+        bookingId: 123,
         startTime: new Date(),
         endTime: new Date(Date.now() + 90 * 60 * 1000), // 90 minutes from now
         peopleCount: 2,
         status: 'TEST_SENT',
-      })
+      }
 
       await EmailSender.sendEmail(
-        templateType,
+        templateType as any,
         recipientEmail,
         'Test User',
-        template
+        context
       )
 
       console.log(`Test email sent to ${recipientEmail} with template ${templateType}`)

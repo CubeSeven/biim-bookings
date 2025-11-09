@@ -29,8 +29,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       status: health.status,
       checks: health.checks,
-      timestamp: health.timestamp,
-      ...systemInfo,
+      version: systemInfo.version,
+      environment: systemInfo.environment,
+      uptime: systemInfo.uptime,
+      timestamp: systemInfo.timestamp,
+      memory: systemInfo.memory,
     }, { status: statusCode })
 
   } catch (error) {

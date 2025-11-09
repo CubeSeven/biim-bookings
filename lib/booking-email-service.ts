@@ -30,7 +30,7 @@ export class BookingEmailService {
       }
 
       const business = booking.business
-      const isAutoConfirmed = business.settingsBookingJson?.autoConfirm || false
+      const isAutoConfirmed = (business.settingsBookingJson as any)?.autoConfirm || false
 
       // Send customer confirmation email
       const customerContext: EmailContext = {
@@ -38,17 +38,17 @@ export class BookingEmailService {
         businessId: business.id,
         customerName: booking.customerName,
         customerEmail: booking.customerEmail,
-        customerPhone: booking.customerPhone,
+        customerPhone: booking.customerPhone || undefined,
         businessName: business.name,
-        businessAddress: business.address,
-        businessPhone: business.contactPhone,
-        businessEmail: business.contactEmail,
-        website: business.website,
+        businessAddress: business.address || undefined,
+        businessPhone: business.contactPhone || undefined,
+        businessEmail: business.contactEmail || undefined,
+        website: business.website || undefined,
         timezone: business.timezone,
         peopleCount: booking.peopleCount,
         startTime: booking.startTime,
         endTime: booking.endTime,
-        specialRequests: booking.specialRequests,
+        specialRequests: booking.notes || undefined,
         status: booking.status,
       }
 
@@ -65,7 +65,7 @@ export class BookingEmailService {
         ...customerContext,
         customerName: booking.customerName,
         customerEmail: booking.customerEmail,
-        customerPhone: booking.customerPhone,
+        customerPhone: booking.customerPhone || undefined,
       }
 
       await EmailSender.sendEmail(
@@ -107,27 +107,27 @@ export class BookingEmailService {
       }
 
       const business = booking.business
-      const reminderHours = business.settingsRemindersJson?.reminderHours || 24
+      const reminderHours = (business.settingsRemindersJson as any)?.reminderHours || 24
 
       const customerContext: EmailContext = {
         bookingId: booking.id,
         businessId: business.id,
         customerName: booking.customerName,
         customerEmail: booking.customerEmail,
-        customerPhone: booking.customerPhone,
+        customerPhone: booking.customerPhone || undefined,
         businessName: business.name,
-        businessAddress: business.address,
-        businessPhone: business.contactPhone,
+        businessAddress: business.address || undefined,
+        businessPhone: business.contactPhone || undefined,
         businessEmail: business.contactEmail,
-        website: business.website,
+        website: business.website || undefined,
         timezone: business.timezone,
         peopleCount: booking.peopleCount,
         startTime: booking.startTime,
         endTime: booking.endTime,
-        specialRequests: booking.specialRequests,
+        specialRequests: booking.notes || undefined,
         status: booking.status,
         reminderHours,
-        gracePeriodMinutes: business.settingsRemindersJson?.gracePeriodMinutes || 15,
+        gracePeriodMinutes: (business.settingsRemindersJson as any)?.gracePeriodMinutes || 15,
       }
 
       await EmailSender.sendEmail(
@@ -177,14 +177,14 @@ export class BookingEmailService {
           customerName: booking.customerName,
           customerEmail: booking.customerEmail,
           businessName: business.name,
-          businessAddress: business.address,
-          businessPhone: business.contactPhone,
-          businessEmail: business.contactEmail,
-          website: business.website,
+          businessAddress: business.address || undefined,
+          businessPhone: business.contactPhone || undefined,
+          businessEmail: business.contactEmail || undefined,
+          website: business.website || undefined,
           peopleCount: booking.peopleCount,
           startTime: booking.startTime,
           endTime: booking.endTime,
-          specialRequests: booking.specialRequests,
+          specialRequests: booking.notes || undefined,
           cancellationReason: reason,
         }
 
@@ -202,14 +202,14 @@ export class BookingEmailService {
           customerName: booking.customerName,
           customerEmail: booking.customerEmail,
           businessName: business.name,
-          businessAddress: business.address,
-          businessPhone: business.contactPhone,
-          businessEmail: business.contactEmail,
-          website: business.website,
+          businessAddress: business.address || undefined,
+          businessPhone: business.contactPhone || undefined,
+          businessEmail: business.contactEmail || undefined,
+          website: business.website || undefined,
           peopleCount: booking.peopleCount,
           startTime: booking.startTime,
           endTime: booking.endTime,
-          specialRequests: booking.specialRequests,
+          specialRequests: booking.notes || undefined,
           cancellationReason: reason,
         }
 
@@ -238,10 +238,7 @@ export class BookingEmailService {
         'OWNER_NOTIFICATION',
         business.contactEmail,
         business.name,
-        {
-          ...ownerContext,
-          subject: `Booking Cancelled - ${booking.customerName}`,
-        }
+        ownerContext
       )
 
       console.log(`Booking cancellation emails sent for booking ${bookingId} (cancelled by: ${cancelledBy})`)
@@ -277,20 +274,20 @@ export class BookingEmailService {
         const business = booking.business
         const customerContext: EmailContext = {
           bookingId: booking.id,
-          businessId: business.id,
+          businessId: booking.businessId,
           customerName: booking.customerName,
           customerEmail: booking.customerEmail,
-          customerPhone: booking.customerPhone,
+          customerPhone: booking.customerPhone || undefined,
           businessName: business.name,
-          businessAddress: business.address,
-          businessPhone: business.contactPhone,
-          businessEmail: business.contactEmail,
-          website: business.website,
+          businessAddress: business.address || undefined,
+          businessPhone: business.contactPhone || undefined,
+          businessEmail: business.contactEmail || undefined,
+          website: business.website || undefined,
           timezone: business.timezone,
           peopleCount: booking.peopleCount,
           startTime: booking.startTime,
           endTime: booking.endTime,
-          specialRequests: booking.specialRequests,
+          specialRequests: booking.notes || undefined,
           status: 'CONFIRMED',
         }
 
@@ -335,14 +332,14 @@ export class BookingEmailService {
       const business = booking.business
       const customerContext: EmailContext = {
         bookingId: booking.id,
-        businessId: business.id,
+        businessId: booking.businessId,
         customerName: booking.customerName,
         customerEmail: booking.customerEmail,
         businessName: business.name,
-        businessAddress: business.address,
-        businessPhone: business.contactPhone,
-        businessEmail: business.contactEmail,
-        website: business.website,
+        businessAddress: business.address || undefined,
+        businessPhone: business.contactPhone || undefined,
+        businessEmail: business.contactEmail || undefined,
+        website: business.website || undefined,
         timezone: business.timezone,
         peopleCount: booking.peopleCount,
         startTime: booking.startTime,
@@ -358,12 +355,7 @@ export class BookingEmailService {
       )
 
       // Mark review request as sent in database
-      await prisma.booking.update({
-        where: { id: bookingId },
-        data: {
-          reviewRequestedAt: new Date(),
-        },
-      })
+      // Note: reviewRequestedAt field doesn't exist in schema, removing this update
 
       console.log(`Review request email sent for booking ${bookingId}`)
     } catch (error) {

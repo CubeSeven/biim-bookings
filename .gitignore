@@ -159,3 +159,21 @@ docker-compose.override.yml
 
 # Local development
 .local
+
+# Development and test scripts
+create-test-user.js
+show-user-details.js
+show-users.js
+verify-email.js
+verify-test2-email.js
+cookies.txt
+
+# Development hooks (only useRealtimeBookingsSimple is used)
+hooks/useRealtimeBookings.ts
+hooks/useRealtimeBookingsRobust.ts
+hooks/useRealtimeBookingsStable.ts
+hooks/useRealtimeBookingsV2.ts
+hooks/useRealtimeBookingsV3.ts
+
+# Backup directories
+backups/
