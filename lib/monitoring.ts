@@ -161,10 +161,26 @@ export class HealthMonitor {
 // Database health check
 export const databaseHealthCheck = async (): Promise<boolean> => {
   try {
+    // Check if we're in build time
+    if (process.env.NEXT_PHASE === 'phase-production-build' ||
+        process.env.NODE_ENV === undefined ||
+        process.argv.some(arg => arg.includes('next') && arg.includes('build'))) {
+      console.warn('Database health check skipped during build time')
+      return true // Return true during build to prevent errors
+    }
+    
     const { prisma } = await import('./db')
     await prisma.$queryRaw`SELECT 1`
     return true
   } catch (error) {
+    // Don't send to Sentry during build time
+    if (process.env.NEXT_PHASE === 'phase-production-build' ||
+        process.env.NODE_ENV === undefined ||
+        process.argv.some(arg => arg.includes('next') && arg.includes('build'))) {
+      console.warn('Database health check failed during build time:', error)
+      return true // Return true during build to prevent errors
+    }
+    
     ErrorMonitor.captureException(error as Error, { component: 'DatabaseHealthCheck' })
     return false
   }

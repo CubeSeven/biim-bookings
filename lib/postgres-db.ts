@@ -5,15 +5,29 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
+// Function to check if we're in a build/static analysis context
+const isBuildTime = () => {
+  return process.env.NEXT_PHASE === 'phase-production-build' ||
+         process.env.NODE_ENV === undefined ||
+         process.argv.some(arg => arg.includes('next') && arg.includes('build'))
+}
+
 // PostgreSQL connection configuration optimized for Vercel serverless
-const createPrismaClient = () => {
+const createPrismaClient = (): PrismaClient => {
+  // Check if we have the required environment variables
+  const databaseUrl = process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL
+  
+  if (!databaseUrl) {
+    throw new Error('Database URL not configured. Please set DATABASE_URL or POSTGRES_PRISMA_URL environment variable.')
+  }
+
   const client = new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
     
     // Connection pooling configuration for PostgreSQL
     datasources: {
       db: {
-        url: process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL,
+        url: databaseUrl,
       },
     },
     
@@ -42,13 +56,43 @@ const createPrismaClient = () => {
   return client
 }
 
-// Create or reuse Prisma client instance
-export const prisma = globalForPrisma.prisma ?? createPrismaClient()
+// Lazy initialization function
+let _prisma: PrismaClient | null = null
 
-// Prevent multiple instances in development
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma
+const getPrismaClient = (): PrismaClient => {
+  if (_prisma) return _prisma
+  
+  // Don't initialize during build time
+  if (isBuildTime()) {
+    throw new Error('Prisma client cannot be initialized during build time. This is likely due to a module being imported at the top level that uses the database.')
+  }
+  
+  const databaseUrl = process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL
+  if (!databaseUrl) {
+    throw new Error('Database URL not configured. Please set DATABASE_URL or POSTGRES_PRISMA_URL environment variable.')
+  }
+  
+  _prisma = createPrismaClient()
+  
+  // Prevent multiple instances in development
+  if (process.env.NODE_ENV !== 'production') {
+    globalForPrisma.prisma = _prisma || undefined
+  }
+  
+  return _prisma!
 }
+
+// Export a proxy that lazily initializes the client
+export const prisma = new Proxy({} as PrismaClient, {
+  get(target, prop) {
+    const client = getPrismaClient()
+    return client[prop as keyof PrismaClient]
+  },
+  has(target, prop) {
+    const client = getPrismaClient()
+    return prop in client
+  }
+})
 
 // Connection management utilities for serverless
 export class PostgresConnectionManager {
@@ -58,8 +102,12 @@ export class PostgresConnectionManager {
    */
   static async disconnect() {
     try {
-      await prisma.$disconnect()
-      console.log('✅ Disconnected from PostgreSQL')
+      // Only disconnect if the client was initialized
+      if (_prisma) {
+        await _prisma.$disconnect()
+        _prisma = null
+        console.log('✅ Disconnected from PostgreSQL')
+      }
     } catch (error) {
       console.error('❌ Error disconnecting from PostgreSQL:', error)
       throw error

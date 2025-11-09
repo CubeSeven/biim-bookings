@@ -21,7 +21,7 @@ import {
 
 import { useBusinessSettings } from '@/lib/use-business-settings'
 
-export default function IntegrationsPage() {
+function IntegrationsPageContent() {
   const { business, loading } = useBusinessSettings()
   const [qrData, setQrData] = useState<{
     qrCodeUrl: string
@@ -32,16 +32,67 @@ export default function IntegrationsPage() {
   const [copied, setCopied] = useState<string>('')
 
   const fetchQrCode = useCallback(async () => {
+    if (!business?.id) return
+    
+    // Skip during build time
+    if (typeof window === 'undefined' && process.env.NEXT_PHASE === 'phase-production-build') {
+      return
+    }
+    
     try {
-      const response = await fetch(`/api/public/qr/${business?.id}`)
+      const response = await fetch(`/api/public/qr/${business.id}`)
       if (response.ok) {
-        const data = await response.json()
-        setQrData(data)
+        let data
+        try {
+          data = await response.json()
+        } catch (e) {
+          console.error('Failed to parse QR response:', e)
+          // Set default data on parse error
+          const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
+          setQrData({
+            qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`${baseUrl}/book?business=${business.id}`)}`,
+            bookingUrl: `${baseUrl}/book?business=${business.id}`,
+            embedUrl: `${baseUrl}/embed/${business.id}`,
+            businessName: business.name || 'Business'
+          })
+          return
+        }
+        
+        // Check if data is valid before setting
+        if (data && typeof data === 'object') {
+          setQrData(data)
+        } else {
+          // Invalid response, set default data
+          const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
+          setQrData({
+            qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`${baseUrl}/book?business=${business.id}`)}`,
+            bookingUrl: `${baseUrl}/book?business=${business.id}`,
+            embedUrl: `${baseUrl}/embed/${business.id}`,
+            businessName: business.name || 'Business'
+          })
+        }
+      } else {
+        // QR endpoint might not exist yet, set default data
+        const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
+        setQrData({
+          qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`${baseUrl}/book?business=${business.id}`)}`,
+          bookingUrl: `${baseUrl}/book?business=${business.id}`,
+          embedUrl: `${baseUrl}/embed/${business.id}`,
+          businessName: business.name || 'Business'
+        })
       }
     } catch (error) {
       console.error('Failed to fetch QR code:', error)
+      // Set default data on error
+      const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
+      setQrData({
+        qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`${baseUrl}/book?business=${business.id}`)}`,
+        bookingUrl: `${baseUrl}/book?business=${business.id}`,
+        embedUrl: `${baseUrl}/embed/${business.id}`,
+        businessName: business.name || 'Business'
+      })
     }
-  }, [business?.id])
+  }, [business?.id, business?.name])
 
   useEffect(() => {
     if (business) {
@@ -404,4 +455,19 @@ export default function IntegrationsPage() {
       </Tabs>
     </div>
   )
+}
+
+export default function IntegrationsPage() {
+  // Skip during build time
+  if (typeof window === 'undefined' && process.env.NEXT_PHASE === 'phase-production-build') {
+    return (
+      <div className="container mx-auto px-4 py-6 md:py-8 max-w-6xl">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      </div>
+    )
+  }
+  
+  return <IntegrationsPageContent />
 }

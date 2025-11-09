@@ -53,8 +53,12 @@ export class VercelEmailProvider implements EmailProvider {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
-        console.error('Email sending failed:', errorData)
+        try {
+          const errorData = await response.json()
+          console.error('Email sending failed:', errorData)
+        } catch (e) {
+          console.error('Email sending failed: Unable to parse error response')
+        }
         return false
       }
 
@@ -111,8 +115,12 @@ export class SendGridEmailProvider implements EmailProvider {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
-        console.error('SendGrid sending failed:', errorData)
+        try {
+          const errorData = await response.json()
+          console.error('SendGrid sending failed:', errorData)
+        } catch (e) {
+          console.error('SendGrid sending failed: Unable to parse error response')
+        }
         return false
       }
 

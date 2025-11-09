@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ interface BusinessDetails {
 
 type BookingStep = 1 | 2 | 3;
 
-export default function BookPage() {
+function BookPage() {
   const searchParams = useSearchParams();
   const urlBusinessId = searchParams.get('business') || searchParams.get('businessId') || "3";
   
@@ -935,3 +935,20 @@ export default function BookPage() {
     </div>
   );
 }
+
+// Wrapper component to handle Suspense boundary
+function BookPageWrapper() {
+  return (
+    <Suspense fallback={
+      <div className="container mx-auto px-4 py-6 md:py-8 max-w-6xl">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      </div>
+    }>
+      <BookPage />
+    </Suspense>
+  );
+}
+
+export default BookPageWrapper;

@@ -16,8 +16,23 @@ export function useBusinessSettings(): UseBusinessSettingsReturn {
   const [business, setBusiness] = useState<Business | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  
+  // Reset state when session changes
+  useEffect(() => {
+    if (!session) {
+      setBusiness(null)
+      setLoading(false)
+      setError(null)
+    }
+  }, [session])
 
   const fetchBusinessSettings = async () => {
+    // Skip during build time
+    if (typeof window === 'undefined' && process.env.NEXT_PHASE === 'phase-production-build') {
+      setLoading(false)
+      return
+    }
+    
     if (!session?.user) {
       setLoading(false)
       return
@@ -36,11 +51,29 @@ export function useBusinessSettings(): UseBusinessSettingsReturn {
         throw new Error('Failed to fetch business settings')
       }
 
-      const data = await response.json()
+      let data
+      try {
+        data = await response.json()
+      } catch (e) {
+        console.error('Failed to parse JSON response:', e)
+        setBusiness(null)
+        return
+      }
+      
+      // Check if data exists and has the expected structure
+      if (!data || !data.data) {
+        console.error('Invalid response structure:', data)
+        setBusiness(null)
+        return
+      }
+      
       const mergedBusiness = mergeWithDefaults(data.data)
       setBusiness(mergedBusiness as Business)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load business settings')
+      // Don't set error during build time
+      if (typeof window !== 'undefined' || process.env.NEXT_PHASE !== 'phase-production-build') {
+        setError(err instanceof Error ? err.message : 'Failed to load business settings')
+      }
       setBusiness(null)
     } finally {
       setLoading(false)
