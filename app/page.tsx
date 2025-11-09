@@ -100,6 +100,7 @@ export default function HomePage() {
       <footer className="bg-card text-muted-foreground border-t py-8 sm:py-12 px-4 sm:px-6">
         <div className="container mx-auto text-center">
           <p className="text-sm sm:text-base">&copy; 2024 Biim Bookings. All rights reserved.</p>
+          <p className="text-xs text-muted-foreground mt-2">Deployed with Vercel & GitHub</p>
         </div>
       </footer>
     </main>
